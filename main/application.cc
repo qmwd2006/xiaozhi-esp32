@@ -1642,6 +1642,20 @@ void Application::EnterStandby() {
     ESP_LOGI(TAG, "Entered standby (Idle); wake word required to resume");
 }
 
+bool Application::TrimMusicQueue(int keep_from) {
+    if (keep_from <= 0) return true;
+    if (keep_from >= static_cast<int>(music_queue_.size())) return false;   // 不能把当前项也删掉
+    music_queue_.erase(music_queue_.begin(), music_queue_.begin() + keep_from);
+    if (keep_from <= static_cast<int>(music_titles_.size())) {
+        music_titles_.erase(music_titles_.begin(), music_titles_.begin() + keep_from);
+    }
+    music_index_ -= keep_from;
+    if (music_index_ < 0) music_index_ = 0;
+    ESP_LOGI(TAG, "Music queue trimmed %d items, %d left (index %d)", keep_from,
+             static_cast<int>(music_queue_.size()), music_index_);
+    return true;
+}
+
 void Application::ClearMusicQueue() {
     Schedule([this]() {
         StopMusic();

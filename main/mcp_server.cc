@@ -327,6 +327,18 @@ void McpServer::AddCommonTools() {
                 return "{\"ok\": true}";
             });
 
+    AddTool("self.music.trim_queue",
+            "Drop already-played items before `keep_from` (shrink the playlist; keeps playback).\n"
+            "Returns the updated queue snapshot.",
+            PropertyList({Property("keep_from", kPropertyTypeInteger, 0, 0, 1000)}),
+            [](const PropertyList& properties) -> ReturnValue {
+                int keep_from = properties["keep_from"].value<int>();
+                if (!Application::GetInstance().TrimMusicQueue(keep_from)) {
+                    return "{\"ok\": false, \"error\": \"keep_from 越界\"}";
+                }
+                return Application::GetInstance().MusicQueueJson(20);
+            });
+
     AddTool("self.music.clear_queue",
             "Clear the entire music playlist (stops playback and removes all queued songs).",
             PropertyList(), [](const PropertyList& properties) -> ReturnValue {

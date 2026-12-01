@@ -154,6 +154,8 @@ public:
                        const std::string& titles = "", int start_index = 0);
     // 清空播放列表（停止播放并清除队列）。
     void ClearMusicQueue();
+    // 丢掉 keep_from 之前的已播项（队列保持定长窗口用）
+    bool TrimMusicQueue(int keep_from);
     // 结束交互并进入待机：停止音乐、关闭音频通道、强制回到 Idle（仅唤醒词可再次激活）。
     void EnterStandby();
     // 当前播放曲目 URL（可能为空）。
