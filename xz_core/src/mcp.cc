@@ -53,6 +53,8 @@ const ToolDef kTools[] = {
     {"self.music.status", "Current playback status.", "{}", ""},
     {"self.music.queue", "Read the playlist.", "{\"limit\":{\"type\":\"integer\"}}", ""},
     {"self.music.clear_queue", "Clear the playlist and stop.", "{}", ""},
+    {"self.music.trim_queue", "Drop already-played items before keep_from (shrink the playlist).",
+     "{\"keep_from\":{\"type\":\"integer\"}}", "\"keep_from\""},
 };
 
 constexpr int kToolCount = static_cast<int>(sizeof(kTools) / sizeof(kTools[0]));
@@ -246,6 +248,12 @@ std::string HandleMcp(const std::string& payload, Deps& deps) {
     } else if (name == "self.music.queue") {
         int limit = static_cast<int>(a.Int("limit", 20));
         text = q ? q->Snapshot(limit) : "{\"length\":0,\"current_index\":-1,\"items\":[]}";
+    } else if (name == "self.music.trim_queue") {
+        int keep_from = static_cast<int>(a.Int("keep_from", 0));
+        int removed = q ? q->Trim(keep_from) : 0;
+        text = std::string("{\"ok\":true,\"removed\":") + std::to_string(removed) +
+               ",\"length\":" + std::to_string(q ? q->Length() : 0) +
+               ",\"current_index\":" + std::to_string(q ? q->Index() : -1) + "}";
     } else if (name == "self.music.clear_queue") {
         if (q) q->Clear();
         if (m) m->Stop();

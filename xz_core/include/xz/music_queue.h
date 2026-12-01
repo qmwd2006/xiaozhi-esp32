@@ -19,6 +19,8 @@ class MusicQueue {
     bool Next();
     bool Prev();
     void Clear();
+    // 丢掉 keep_from 之前的已播项（队列收缩，current_index 跟着前移）。返回删掉的条数。
+    int Trim(int keep_from);
 
     int Length() const { return static_cast<int>(urls_.size()); }
     int Index() const { return index_; }

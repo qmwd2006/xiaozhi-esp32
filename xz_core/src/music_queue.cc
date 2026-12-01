@@ -53,6 +53,19 @@ bool MusicQueue::Prev() {
     return true;
 }
 
+int MusicQueue::Trim(int keep_from) {
+    if (keep_from <= 0 || urls_.empty()) return 0;
+    if (keep_from > static_cast<int>(urls_.size())) keep_from = static_cast<int>(urls_.size());
+    if (keep_from >= static_cast<int>(urls_.size())) return 0;   // 不能把当前项也删掉
+    for (int i = 0; i < keep_from; ++i) {
+        urls_.pop_front();
+        titles_.pop_front();
+    }
+    index_ -= keep_from;
+    if (index_ < 0) index_ = 0;
+    return keep_from;
+}
+
 void MusicQueue::Clear() {
     urls_.clear();
     titles_.clear();
