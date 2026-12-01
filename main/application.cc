@@ -1309,16 +1309,29 @@ void Application::HandleStateChangedEvent() {
         // 待播放请求优先（Speaking 期间收到的点歌），它比打断续播更新
         if (!pending_music_url_.empty()) {
             TryStartPendingMusic();
-        } else if (r.music_action == "resume") {
-            if (StartMusicNow(r.url)) {
-                if (r.pos > 0) music_player_.Seek(static_cast<int>(r.pos));
-                ESP_LOGI(TAG, "Music resumed from %ds after returning to idle",
+        } else if (r.music_action == "resume" || r.music_action == "play") {
+            // 防串音/啸叫：TTS 音频还没放干净就先不起播（音乐与 TTS 叠加会削波、被麦克风收成声反馈）
+            if (!audio_service_.IsPlaybackIdle()) {
+                pending_music_url_ = r.url;
+                ArmPendingMusicRetry();
+                ESP_LOGI(TAG, "Playback busy, defer music start until idle audio drains");
+            } else if (StartMusicNow(r.url)) {
+                if (r.music_action == "resume" && r.pos > 0) {
+                    music_player_.Seek(static_cast<int>(r.pos));
+                }
+                ESP_LOGI(TAG, "Music started after returning to idle (pos=%d)",
                          static_cast<int>(r.pos));
             }
         } else if (r.music_action == "play_index") {
-            StartMusicAt(r.index);
-        } else if (r.music_action == "play") {      // 对话中排队的播放请求，回 idle 起播
-            StartMusicNow(r.url);
+            if (!audio_service_.IsPlaybackIdle()) {
+                if (r.index >= 0 && r.index < static_cast<int>(music_queue_.size())) {
+                    pending_music_url_ = music_queue_[r.index];
+                }
+                ArmPendingMusicRetry();
+                ESP_LOGI(TAG, "Playback busy, defer play_index until idle audio drains");
+            } else {
+                StartMusicAt(r.index);
+            }
         }
     }
 
@@ -1952,6 +1965,12 @@ void Application::TryStartPendingMusic() {
     auto& board = Board::GetInstance();
     board.SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
     audio_service_.EnableVoiceProcessing(false);
+    if (!audio_service_.IsPlaybackIdle()) {      // 还有 TTS 尾音：再等等，别叠在一起
+        pending_music_url_ = url;
+        ArmPendingMusicRetry();
+        ESP_LOGI(TAG, "Deferred music still waiting for playback drain");
+        return;
+    }
     ESP_LOGI(TAG, "Starting deferred music request");
     if (!StartMusicNow(url)) {
         ESP_LOGE(TAG, "Failed to start deferred music");
