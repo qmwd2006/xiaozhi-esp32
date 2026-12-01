@@ -1311,7 +1311,7 @@ void Application::HandleStateChangedEvent() {
             TryStartPendingMusic();
         } else if (r.music_action == "resume" || r.music_action == "play") {
             // 防串音/啸叫：TTS 音频还没放干净就先不起播（音乐与 TTS 叠加会削波、被麦克风收成声反馈）
-            if (!audio_service_.IsPlaybackIdle()) {
+            if (!audio_service_.IsPlaybackIdle() && !music_player_.IsBusy()) {
                 pending_music_url_ = r.url;
                 ArmPendingMusicRetry();
                 ESP_LOGI(TAG, "Playback busy, defer music start until idle audio drains");
@@ -1323,7 +1323,7 @@ void Application::HandleStateChangedEvent() {
                          static_cast<int>(r.pos));
             }
         } else if (r.music_action == "play_index") {
-            if (!audio_service_.IsPlaybackIdle()) {
+            if (!audio_service_.IsPlaybackIdle() && !music_player_.IsBusy()) {
                 if (r.index >= 0 && r.index < static_cast<int>(music_queue_.size())) {
                     pending_music_url_ = music_queue_[r.index];
                 }
@@ -1965,7 +1965,7 @@ void Application::TryStartPendingMusic() {
     auto& board = Board::GetInstance();
     board.SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
     audio_service_.EnableVoiceProcessing(false);
-    if (!audio_service_.IsPlaybackIdle()) {      // 还有 TTS 尾音：再等等，别叠在一起
+    if (!audio_service_.IsPlaybackIdle() && !music_player_.IsBusy()) {   // 还有 TTS 尾音：再等等
         pending_music_url_ = url;
         ArmPendingMusicRetry();
         ESP_LOGI(TAG, "Deferred music still waiting for playback drain");
@@ -2078,9 +2078,14 @@ bool Application::StartMusicNow(const std::string& url) {
     if (!started) {
         return false;
     }
-    ESP_LOGI(TAG, "Music playback started, id=%lu, index=%d, total=%u",
+    // 播放音乐时必须保留唤醒词检测：否则没法用「你好小智」打断音乐
+    if (GetDeviceState() == kDeviceStateIdle) {
+        audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+    }
+    ESP_LOGI(TAG, "Music playback started, id=%lu, index=%d, total=%u (wake word kept: %d)",
              static_cast<unsigned long>(playback_id), music_index_,
-             static_cast<unsigned>(music_queue_.size()));
+             static_cast<unsigned>(music_queue_.size()),
+             audio_service_.IsAfeWakeWord() ? 1 : 0);
     return true;
 }
 
